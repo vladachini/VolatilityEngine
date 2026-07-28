@@ -19,10 +19,17 @@ class Settings(BaseSettings):
     debug: bool = False
 
     # --- CORS: the web app and Expo dev client origins ---
+    # Browsers treat "localhost" and "127.0.0.1" as different origins, so both
+    # spellings of every dev port must be listed or the first request a developer
+    # makes fails a preflight for no obvious reason.
     cors_origins: List[str] = Field(
         default_factory=lambda: [
             "http://localhost:3000",
-            "http://localhost:8081",  # Expo dev server
+            "http://127.0.0.1:3000",
+            "http://localhost:8081",  # Expo dev server / Metro
+            "http://127.0.0.1:8081",
+            "http://localhost:19006",  # Expo web
+            "http://127.0.0.1:19006",
         ]
     )
 

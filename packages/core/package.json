@@ -2,6 +2,7 @@
   "name": "@volatility/core",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "Shared types, API client, and formatters for the Volatility Engine web and mobile apps",
   "main": "./src/index.ts",
   "types": "./src/index.ts",

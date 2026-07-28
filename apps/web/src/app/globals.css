@@ -1,0 +1,90 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --panel: rgba(148, 163, 184, 0.055);
+  --panel-border: rgba(148, 163, 184, 0.14);
+  --panel-border-hi: rgba(148, 163, 184, 0.3);
+  --muted: #94a3b8;
+  --green: #34d399;
+  --amber: #fbbf24;
+  --red: #f43f5e;
+  --indigo: #818cf8;
+  --cyan: #22d3ee;
+  --ease: cubic-bezier(0.22, 0.9, 0.3, 1);
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-bg text-ink font-sans antialiased;
+    background-image:
+      radial-gradient(60rem 40rem at 15% -10%, rgba(129, 140, 248, 0.08), transparent 60%),
+      radial-gradient(50rem 35rem at 110% 5%, rgba(34, 211, 238, 0.06), transparent 55%);
+    background-attachment: fixed;
+  }
+
+  /* Numbers line up in tables and metric cards only if they're tabular. */
+  .mono {
+    @apply font-mono;
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background: rgba(129, 140, 248, 0.35);
+  }
+}
+
+@layer components {
+  .panel {
+    @apply rounded-panel border;
+    background: var(--panel);
+    border-color: var(--panel-border);
+  }
+
+  .panel-hover {
+    transition: border-color 0.18s var(--ease), transform 0.18s var(--ease);
+  }
+
+  .panel-hover:hover {
+    border-color: var(--panel-border-hi);
+  }
+
+  .kicker {
+    @apply text-[0.7rem] font-semibold uppercase tracking-[0.08em] text-muted;
+  }
+
+  /* Focus ring that stays visible on every interactive element. */
+  .focusable {
+    @apply outline-none;
+  }
+
+  .focusable:focus-visible {
+    @apply ring-2 ring-accent ring-offset-2;
+    --tw-ring-offset-color: #0b0f17;
+  }
+}
+
+/* Recharts paints a default white surface on tooltips/cursors; neutralize it. */
+.recharts-surface {
+  overflow: visible;
+}
+
+.recharts-tooltip-wrapper {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
