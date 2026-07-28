@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import List
+from typing import Annotated, List
 
 from pydantic import Field, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -22,7 +22,14 @@ class Settings(BaseSettings):
     # Browsers treat "localhost" and "127.0.0.1" as different origins, so both
     # spellings of every dev port must be listed or the first request a developer
     # makes fails a preflight for no obvious reason.
-    cors_origins: List[str] = Field(
+    #
+    # NoDecode is required, not decorative: pydantic-settings tries to JSON-parse
+    # any complex-typed env var BEFORE field validators run, so a plain
+    # `List[str]` would reject the documented comma-separated form
+    # (CORS_ORIGINS=http://a,http://b) with a SettingsError at import time — the
+    # app would not start at all. NoDecode hands the raw string to the validator
+    # below instead.
+    cors_origins: Annotated[List[str], NoDecode] = Field(
         default_factory=lambda: [
             "http://localhost:3000",
             "http://127.0.0.1:3000",
@@ -64,6 +71,7 @@ class Settings(BaseSettings):
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, v):
+        """Accept both a comma-separated string (env) and a real list (code)."""
         if isinstance(v, str):
             return [o.strip() for o in v.split(",") if o.strip()]
         return v

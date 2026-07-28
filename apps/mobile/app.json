@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "Volatility Engine",
+    "slug": "volatility-engine",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "volatility",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#0b0f17"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.volatilityengine.app",
+      "infoPlist": {
+        "UIUserInterfaceStyle": "Dark",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.volatilityengine.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0b0f17"
+      }
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "apiUrl": "http://localhost:8000"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    }
+  }
+}

@@ -43,3 +43,6 @@ packages/*/dist/
 .DS_Store
 .idea/
 .vscode/
+
+# ---- Expo export output ----
+apps/mobile/dist/
