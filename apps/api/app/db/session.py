@@ -8,8 +8,8 @@ and the demo path zero-setup.
 from __future__ import annotations
 
 import logging
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import AsyncIterator, Optional
 
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -22,11 +22,11 @@ from ..config import get_settings
 
 log = logging.getLogger(__name__)
 
-_engine: Optional[AsyncEngine] = None
-_sessionmaker: Optional[async_sessionmaker[AsyncSession]] = None
+_engine: AsyncEngine | None = None
+_sessionmaker: async_sessionmaker[AsyncSession] | None = None
 
 
-def init_engine() -> Optional[AsyncEngine]:
+def init_engine() -> AsyncEngine | None:
     global _engine, _sessionmaker
     settings = get_settings()
     if not settings.database_url:

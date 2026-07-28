@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import Any, Dict, Optional
+from typing import Any
 
 import httpx
 from fastapi import Depends, Header, HTTPException, status
@@ -28,11 +28,11 @@ log = logging.getLogger(__name__)
 
 LOCAL_DEV_SUBJECT = "local-dev-user"
 
-_jwks_cache: Dict[str, Any] = {"keys": None, "fetched_at": 0.0}
+_jwks_cache: dict[str, Any] = {"keys": None, "fetched_at": 0.0}
 _JWKS_TTL = 3600.0
 
 
-async def _get_jwks(settings: Settings) -> Dict[str, Any]:
+async def _get_jwks(settings: Settings) -> dict[str, Any]:
     now = time.time()
     if _jwks_cache["keys"] and now - _jwks_cache["fetched_at"] < _JWKS_TTL:
         return _jwks_cache["keys"]
@@ -46,7 +46,7 @@ async def _get_jwks(settings: Settings) -> Dict[str, Any]:
 
 
 async def get_subject(
-    authorization: Optional[str] = Header(None),
+    authorization: str | None = Header(None),
     settings: Settings = Depends(get_settings),
 ) -> str:
     """Verified Clerk subject (user id), or the local dev subject in open mode."""

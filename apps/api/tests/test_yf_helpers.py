@@ -6,6 +6,7 @@ Run with:
     pytest -q                            # from apps/api
 """
 import math
+from datetime import UTC
 
 import numpy as np
 import pandas as pd
@@ -83,8 +84,7 @@ def test_earnings_moves():
     # Timestamps outside the price history are skipped
     assert earnings_moves(closes, [days[0] - pd.Timedelta(days=30)], n=8) == []
     # tz-aware inputs are handled
-    from datetime import timezone
-    moves_tz = earnings_moves(closes, [amc.tz_localize(timezone.utc)], n=8)
+    moves_tz = earnings_moves(closes, [amc.tz_localize(UTC)], n=8)
     assert len(moves_tz) == 1 and abs(moves_tz[0] - 0.08) < 1e-9
 
 

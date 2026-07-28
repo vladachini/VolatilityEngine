@@ -18,7 +18,7 @@ ELEVATED relative to the 45-day IV, i.e. Slope = IV_near - IV_45 > 0. The PRD
 text labeled this "negative slope"; the math here uses the corrected gate.
 """
 from math import erf, exp, floor, log, sqrt
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -110,7 +110,7 @@ class VolatilityEngine:
         avg_win: float = HISTORICAL_AVG_WIN,
         avg_loss: float = HISTORICAL_AVG_LOSS,
         fractional_multiplier: float = KELLY_MULTIPLIER,
-    ) -> Dict[str, float]:
+    ) -> dict[str, float]:
         """
         f* = p - q/b, b = avg_win / avg_loss.
         f_applied = fractional_multiplier * f*  (0.10 -> ~3.25% with PRD stats).
@@ -155,7 +155,7 @@ class VolatilityEngine:
         win_rate: float = HISTORICAL_WIN_RATE,
         avg_win: float = HISTORICAL_AVG_WIN,
         avg_loss: float = HISTORICAL_AVG_LOSS,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Translate the PRD's two sizing numbers into an executable contract count:
           * suggested = applied (10%) Kelly fraction of portfolio  (~3.25%)
@@ -193,7 +193,7 @@ class VolatilityEngine:
         expected_move: float,
         historical_drift: float = 0.0,
         drift_threshold: float = DRIFT_THRESHOLD,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Long Calendar Spread block for a 'Recommend' ticker (PRD 4 & 6.4).
           Leg 1 (Short): sell ATM expiring nearest earnings.
@@ -251,7 +251,7 @@ class VolatilityEngine:
         iv_45: float,
         take_profit_band: tuple = TAKE_PROFIT_BAND,
         velocity_fraction: float = VELOCITY_CRUSH_FRACTION,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Quantifies PRD 6.5 into actionable levels:
           * Take-profit alert: exit when spread value reaches +25%..+35% on debit.
@@ -289,7 +289,7 @@ class VolatilityEngine:
         n_paths: int = 1000,
         ruin_drawdown: float = 0.50,
         seed: int = 42,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Simulates n_trades sequential trades across n_paths parallel paths, risking
         `sizing_fraction` of current equity per trade (debit at risk). On a win the
@@ -347,7 +347,7 @@ class VolatilityEngine:
         spot_price: float = 0.0,
         vol_threshold: int = 1_000_000,
         iv_rv_threshold: float = 1.2,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Main recommendation engine: PRD §3 deterministic gate + §6 quant filters.
 
@@ -405,7 +405,7 @@ class VolatilityEngine:
         )
 
         # Per-gate breakdown for the UI (magnitude is advisory, not a §3 gate).
-        checks: List[Dict[str, Any]] = [
+        checks: list[dict[str, Any]] = [
             {"label": "Backwardation", "required": True, "passed": gates["backwardation"],
              "detail": f"Slope {slope:+.4f} (need > 0)"},
             {"label": "Liquidity", "required": True, "passed": gates["liquidity"],

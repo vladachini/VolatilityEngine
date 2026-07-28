@@ -18,7 +18,7 @@ needs that a single-user Streamlit session did not:
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any, Dict, Optional
+from typing import Any
 
 from sqlalchemy import (
     BigInteger,
@@ -29,7 +29,6 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
-    Text,
     UniqueConstraint,
     func,
 )
@@ -47,16 +46,16 @@ class User(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     # Clerk's subject claim. The API never stores passwords.
     clerk_user_id: Mapped[str] = mapped_column(String(191), unique=True, index=True)
-    email: Mapped[Optional[str]] = mapped_column(String(320), nullable=True)
+    email: Mapped[str | None] = mapped_column(String(320), nullable=True)
     portfolio_value: Mapped[float] = mapped_column(Float, default=100_000.0)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
 
-    watchlist: Mapped[list["WatchlistEntry"]] = relationship(
+    watchlist: Mapped[list[WatchlistEntry]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
-    plans: Mapped[list["SavedPlan"]] = relationship(
+    plans: Mapped[list[SavedPlan]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
 
@@ -72,7 +71,7 @@ class WatchlistEntry(Base):
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     symbol: Mapped[str] = mapped_column(String(12), index=True)
-    note: Mapped[Optional[str]] = mapped_column(String(280), nullable=True)
+    note: Mapped[str | None] = mapped_column(String(280), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -91,14 +90,14 @@ class SavedPlan(Base):
     )
     ticker: Mapped[str] = mapped_column(String(12), index=True)
     signal: Mapped[str] = mapped_column(String(16))
-    conviction: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    conviction: Mapped[str | None] = mapped_column(String(16), nullable=True)
     strike: Mapped[float] = mapped_column(Float)
     debit_per_spread: Mapped[float] = mapped_column(Float)
     contracts: Mapped[int] = mapped_column(Integer)
     portfolio_value: Mapped[float] = mapped_column(Float)
     # Full inputs + metrics at save time, so a plan stays interpretable after the
     # market has moved on.
-    snapshot: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
+    snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -125,9 +124,9 @@ class IVSnapshot(Base):
     symbol: Mapped[str] = mapped_column(String(12), index=True)
     snapshot_date: Mapped[date] = mapped_column(Date)
     iv_30: Mapped[float] = mapped_column(Float)
-    iv_near: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    iv_45: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    rv_30: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    iv_near: Mapped[float | None] = mapped_column(Float, nullable=True)
+    iv_45: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rv_30: Mapped[float | None] = mapped_column(Float, nullable=True)
     source: Mapped[str] = mapped_column(String(16), default="yahoo")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -145,7 +144,7 @@ class QuoteCache(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     symbol: Mapped[str] = mapped_column(String(12), index=True)
     provider: Mapped[str] = mapped_column(String(16))
-    payload: Mapped[Dict[str, Any]] = mapped_column(JSONB)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
     fetched_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), index=True
     )

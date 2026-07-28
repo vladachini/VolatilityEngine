@@ -8,13 +8,11 @@ handles the reconnect after IB Gateway's forced daily restart.
 """
 from __future__ import annotations
 
-from typing import Optional
-
 from volatility_engine.providers.ibkr import IBKRConnection
 
 from ..config import get_settings
 
-_connection: Optional[IBKRConnection] = None
+_connection: IBKRConnection | None = None
 
 
 async def get_connection() -> IBKRConnection:

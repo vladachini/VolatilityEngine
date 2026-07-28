@@ -15,8 +15,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pandas as pd
 from sqlalchemy import select
@@ -39,7 +39,7 @@ from ..schemas import (
 
 log = logging.getLogger(__name__)
 
-_memory_cache: Dict[Tuple[str, str], Tuple[float, Dict[str, Any]]] = {}
+_memory_cache: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
 # Yahoo is unhappy with bursts; cap concurrent scanner fetches.
 _yahoo_semaphore = asyncio.Semaphore(4)
 
@@ -47,7 +47,7 @@ _yahoo_semaphore = asyncio.Semaphore(4)
 # ======================================================================
 # Provider dispatch
 # ======================================================================
-def _demo_payload() -> Dict[str, Any]:
+def _demo_payload() -> dict[str, Any]:
     return {
         **DEMO,
         "historical_iv_series": demo_iv_history(),
@@ -56,7 +56,7 @@ def _demo_payload() -> Dict[str, Any]:
     }
 
 
-async def _fetch_yahoo(symbol: str) -> Dict[str, Any]:
+async def _fetch_yahoo(symbol: str) -> dict[str, Any]:
     from volatility_engine.providers.yahoo import fetch_yf_metrics
 
     async with _yahoo_semaphore:
@@ -64,7 +64,7 @@ async def _fetch_yahoo(symbol: str) -> Dict[str, Any]:
         return await asyncio.to_thread(fetch_yf_metrics, symbol)
 
 
-async def _fetch_ibkr(symbol: str) -> Dict[str, Any]:
+async def _fetch_ibkr(symbol: str) -> dict[str, Any]:
     from volatility_engine.providers.ibkr import IBKRDataProvider
 
     from .ibkr_pool import get_connection
@@ -94,7 +94,7 @@ _PROVIDERS = {"yahoo": _fetch_yahoo, "ibkr": _fetch_ibkr}
 async def fetch_quote(
     symbol: str,
     provider: str = "yahoo",
-    session: Optional[AsyncSession] = None,
+    session: AsyncSession | None = None,
     force: bool = False,
 ) -> QuoteResponse:
     """Fetch engine-ready inputs for one symbol, honouring the shared cache."""
@@ -117,7 +117,7 @@ async def fetch_quote(
             return _to_quote_response(hit[1], cached=True)
 
         if session is not None:
-            cutoff = datetime.now(timezone.utc) - timedelta(seconds=ttl)
+            cutoff = datetime.now(UTC) - timedelta(seconds=ttl)
             row = (
                 await session.execute(
                     select(QuoteCache).where(
@@ -138,7 +138,7 @@ async def fetch_quote(
         try:
             stmt = pg_insert(QuoteCache).values(
                 symbol=symbol, provider=provider, payload=payload,
-                fetched_at=datetime.now(timezone.utc),
+                fetched_at=datetime.now(UTC),
             )
             await session.execute(
                 stmt.on_conflict_do_update(
@@ -153,7 +153,7 @@ async def fetch_quote(
     return _to_quote_response(payload, cached=False)
 
 
-def _to_quote_response(payload: Dict[str, Any], cached: bool) -> QuoteResponse:
+def _to_quote_response(payload: dict[str, Any], cached: bool) -> QuoteResponse:
     meta = dict(payload.get("_meta") or {})
     meta["cached"] = cached
     meta.setdefault("source", "unknown")
@@ -200,8 +200,8 @@ def evaluate(inputs: MarketInputs, thresholds: Thresholds) -> EvaluateResponse:
 
 
 async def resolve_iv_series(
-    symbol: str, session: Optional[AsyncSession], fallback: List[float]
-) -> Tuple[List[float], str]:
+    symbol: str, session: AsyncSession | None, fallback: list[float]
+) -> tuple[list[float], str]:
     """
     Prefer accumulated real IV snapshots over the provider's proxy series.
 
@@ -233,15 +233,15 @@ async def resolve_iv_series(
 # Scanner
 # ======================================================================
 async def scan_symbols(
-    symbols: List[str],
+    symbols: list[str],
     thresholds: Thresholds,
     provider: str = "yahoo",
-    session: Optional[AsyncSession] = None,
-) -> Tuple[List[ScanRow], List[str]]:
+    session: AsyncSession | None = None,
+) -> tuple[list[ScanRow], list[str]]:
     """Evaluate a watchlist and rank by signal -> conviction -> IV percentile."""
     unique = sorted({s.strip().upper() for s in symbols if s.strip()})
-    rows: List[ScanRow] = []
-    errors: List[str] = []
+    rows: list[ScanRow] = []
+    errors: list[str] = []
 
     async def one(sym: str) -> None:
         try:

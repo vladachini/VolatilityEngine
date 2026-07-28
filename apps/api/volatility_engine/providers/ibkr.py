@@ -48,7 +48,7 @@ from __future__ import annotations
 import asyncio
 import math
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -130,7 +130,7 @@ def _days_to(expiry: str) -> int:
     return (d - datetime.now().date()).days
 
 
-def _mid_or_last(ticker) -> Optional[float]:
+def _mid_or_last(ticker) -> float | None:
     """Best available price: mid, then last, then close."""
     bid, ask = ticker.bid, ticker.ask
     if bid and ask and bid > 0 and ask > 0 and not math.isnan(bid) and not math.isnan(ask):
@@ -177,7 +177,7 @@ class IBKRDataProvider:
     async def _option_snapshot(
         self, symbol: str, expiry: str, strike: float, right: str,
         exchange: str = "SMART", currency: str = "USD",
-    ) -> Tuple[Optional[float], Optional[float]]:
+    ) -> tuple[float | None, float | None]:
         """(price, implied_vol) for a single option leg."""
         ib = await self.connection.ensure()
         ib_async = _import_ib()
@@ -208,7 +208,7 @@ class IBKRDataProvider:
     async def fetch_ticker_metrics(
         self, symbol: str, exchange: str = "SMART", currency: str = "USD",
         n_earnings_moves: int = 6,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         ib = await self.connection.ensure()
         ib_async = _import_ib()
 
@@ -229,7 +229,7 @@ class IBKRDataProvider:
         # subscription; the API layer overlays Yahoo's real earnings calendar when it
         # can, and falls back to this transparent stand-in.
         largest = daily_ret.reindex(daily_ret.abs().sort_values(ascending=False).index)
-        historical_moves: List[float] = [float(x) for x in largest.head(n_earnings_moves)]
+        historical_moves: list[float] = [float(x) for x in largest.head(n_earnings_moves)]
         drift = float(np.mean(historical_moves)) if historical_moves else 0.0
 
         # --- IV (underlying 30d) history + realized vol (IBKR-computed) ---
@@ -301,7 +301,7 @@ class IBKRDataProvider:
 async def fetch_ibkr_metrics(
     symbol: str, host: str = "127.0.0.1", port: int = 7497, client_id: int = 17,
     market_data_type: int = MARKET_DATA_DELAYED,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """One-shot convenience wrapper: connect, fetch, disconnect."""
     conn = IBKRConnection(
         host=host, port=port, client_id=client_id, market_data_type=market_data_type

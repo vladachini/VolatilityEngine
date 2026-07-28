@@ -38,7 +38,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from math import sqrt
-from typing import Any, Dict, Optional
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -70,7 +70,7 @@ def simulate_calendar_trade(
     hold_days: float = 1.0,
     r: float = 0.0,
     min_debit_frac: float = 0.004,
-) -> Optional[float]:
+) -> float | None:
     """
     P&L of one ATM long calendar spread held through earnings, as a fraction of the
     debit paid. Returns None if the structure is not a tradeable long calendar:
@@ -102,8 +102,10 @@ class BacktestConfig:
     min_debit_frac: float = 0.004          # skip calendars cheaper than 0.4% of spot
     # synthetic-universe parameters (ignored when real events are supplied)
     front_iv_range: tuple = (0.55, 0.95)   # elevated pre-earnings front-week IV
-    back_iv_ratio: tuple = (0.70, 0.92)    # back IV = front IV * U(.) -> elevated but bounded front
-    realized_vrp: float = 0.90             # realized move std as fraction of implied (vol-risk premium)
+    # back IV = front IV * U(.) -> elevated but bounded front
+    back_iv_ratio: tuple = (0.70, 0.92)
+    # realized move std as a fraction of implied (the vol-risk premium)
+    realized_vrp: float = 0.90
     tail_df: float = 4.0                   # Student-t dof for fat-tailed surprises
     crush_residual: tuple = (0.90, 1.10)   # front IV post = back IV * U(.)  (crush to ~back level)
     back_residual: tuple = (0.92, 1.02)    # back IV post = back IV * U(.)
@@ -143,8 +145,8 @@ def _max_drawdown(equity: np.ndarray) -> float:
 
 
 def run_backtest(
-    events: Optional[pd.DataFrame] = None, cfg: Optional[BacktestConfig] = None
-) -> Dict[str, Any]:
+    events: pd.DataFrame | None = None, cfg: BacktestConfig | None = None
+) -> dict[str, Any]:
     """
     Run the calendar-spread backtest and return P&L distribution, equity curve,
     and the empirical stats that should drive Kelly sizing + Monte Carlo.
@@ -230,8 +232,10 @@ if __name__ == "__main__":  # pragma: no cover - manual run
     print(f"Avg loss:        {res['avg_loss']*100:5.1f}%   (PRD -35.0%)")
     print(f"Profit factor:   {res['profit_factor']:.2f}")
     print(f"Expectancy:      {res['expectancy']*100:.2f}% of debit/trade")
-    print(f"CAGR:            {res['cagr']*100:.1f}%  (~{res['n_years']:.0f}y @ {BacktestConfig().trades_per_year} trades/yr)")
+    print(f"CAGR:            {res['cagr']*100:.1f}%  "
+          f"(~{res['n_years']:.0f}y @ {BacktestConfig().trades_per_year} trades/yr)")
     print(f"Max drawdown:    {res['max_drawdown']*100:.1f}%")
     print(f"Sharpe (annual): {res['sharpe_annual']:.2f}")
     ek = res["empirical_kelly"]
-    print(f"Empirical Kelly: full {ek['full_kelly']*100:.1f}%  applied(10%) {ek['fractional_kelly']*100:.2f}%")
+    print(f"Empirical Kelly: full {ek['full_kelly']*100:.1f}%  "
+          f"applied(10%) {ek['fractional_kelly']*100:.2f}%")

@@ -188,8 +188,13 @@ def test_monte_carlo_returns_a_fan_and_risk_of_ruin():
     assert len(body["p5"]) == len(body["p50"]) == len(body["p95"])
     assert 0.0 <= body["risk_of_ruin"] <= 1.0
     assert 0.0 <= body["prob_below_start"] <= 1.0
-    # The fan must be ordered at every point.
-    assert all(a <= b <= c for a, b, c in zip(body["p5"], body["p50"], body["p95"]))
+    # strict=True matters here: without it, zip would silently truncate to the
+    # shortest array and this assertion would pass even if the API returned
+    # mismatched percentile curves — exactly the bug it exists to catch.
+    assert all(
+        a <= b <= c
+        for a, b, c in zip(body["p5"], body["p50"], body["p95"], strict=True)
+    )
 
 
 def test_monte_carlo_rejects_out_of_range_sizing():

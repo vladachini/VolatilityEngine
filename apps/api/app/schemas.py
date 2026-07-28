@@ -6,7 +6,7 @@ Field names stay snake_case end to end so there is no translation layer to drift
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -39,8 +39,8 @@ class MarketInputs(BaseModel):
     atm_call: float = Field(4.20, ge=0, description="Front-week ATM call price")
     atm_put: float = Field(3.90, ge=0, description="Front-week ATM put price")
     drift: float = Field(0.018, description="Signed mean quarterly drift, e.g. 0.02 = +2%")
-    historical_iv_series: List[float] = Field(default_factory=list, max_length=2000)
-    hist_moves: List[float] = Field(default_factory=list, max_length=64)
+    historical_iv_series: list[float] = Field(default_factory=list, max_length=2000)
+    hist_moves: list[float] = Field(default_factory=list, max_length=64)
 
 
 class Thresholds(BaseModel):
@@ -79,9 +79,9 @@ class Metrics(BaseModel):
 
 class EvaluateResponse(BaseModel):
     signal: Signal
-    conviction: Optional[Conviction]
+    conviction: Conviction | None
     reason: str
-    checks: List[GateCheck]
+    checks: list[GateCheck]
     metrics: Metrics
 
 
@@ -99,7 +99,7 @@ class CalendarSpread(BaseModel):
     ticker: str
     strike: float
     tilt: Literal["none", "up", "down"]
-    legs: List[TradeLeg]
+    legs: list[TradeLeg]
     rationale: str
 
 
@@ -137,19 +137,19 @@ class TradePlanRequest(BaseModel):
     thresholds: Thresholds = Field(default_factory=Thresholds)
     portfolio_value: float = Field(100_000.0, gt=0)
     # Override the Black-Scholes estimate with the broker's real quote.
-    debit_per_spread: Optional[float] = Field(None, ge=0)
+    debit_per_spread: float | None = Field(None, ge=0)
     payoff_points: int = Field(121, ge=21, le=501)
 
 
 class TradePlanResponse(BaseModel):
     signal: Signal
-    spread: Optional[CalendarSpread]
+    spread: CalendarSpread | None
     estimated_debit: float
     debit_per_spread: float
     position: PositionPlan
-    exits: Optional[ExitPlan]
-    payoff: List[PayoffPoint]
-    note: Optional[str] = None
+    exits: ExitPlan | None
+    payoff: list[PayoffPoint]
+    note: str | None = None
 
 
 class SizingResponse(BaseModel):
@@ -185,7 +185,7 @@ class BacktestRequest(BaseModel):
     trades_per_year: int = Field(50, ge=10, le=100)
     starting_capital: float = Field(100_000.0, gt=0)
     # When supplied, the synthetic universe is ignored and these events are priced.
-    events: Optional[List[RealEvent]] = Field(None, max_length=20_000)
+    events: list[RealEvent] | None = Field(None, max_length=20_000)
 
 
 class KellyStats(BaseModel):
@@ -214,10 +214,10 @@ class BacktestResponse(BaseModel):
     sharpe_per_trade: float
     sharpe_annual: float
     empirical_kelly: KellyStats
-    equity_curve: List[float]
-    win_histogram: List[HistogramBin]
-    loss_histogram: List[HistogramBin]
-    prd_reference: Dict[str, float]
+    equity_curve: list[float]
+    win_histogram: list[HistogramBin]
+    loss_histogram: list[HistogramBin]
+    prd_reference: dict[str, float]
 
 
 # ======================================================================
@@ -235,10 +235,10 @@ class MonteCarloRequest(BaseModel):
 
 
 class MonteCarloResponse(BaseModel):
-    trade_index: List[int]
-    p5: List[float]
-    p50: List[float]
-    p95: List[float]
+    trade_index: list[int]
+    p5: list[float]
+    p50: list[float]
+    p95: list[float]
     risk_of_ruin: float
     median_final_equity: float
     prob_below_start: float
@@ -251,14 +251,14 @@ class MonteCarloResponse(BaseModel):
 # ======================================================================
 class QuoteMeta(BaseModel):
     source: str
-    atm_strike: Optional[float] = None
-    near_expiry: Optional[str] = None
-    exp_45: Optional[str] = None
-    days_to_near: Optional[int] = None
-    days_to_45leg: Optional[int] = None
-    next_earnings: Optional[str] = None
-    iv_history_proxy: Optional[str] = None
-    market_data_type: Optional[int] = None
+    atm_strike: float | None = None
+    near_expiry: str | None = None
+    exp_45: str | None = None
+    days_to_near: int | None = None
+    days_to_45leg: int | None = None
+    next_earnings: str | None = None
+    iv_history_proxy: str | None = None
+    market_data_type: int | None = None
     cached: bool = False
 
 
@@ -270,7 +270,7 @@ class QuoteResponse(BaseModel):
 
 
 class ScanRequest(BaseModel):
-    symbols: List[str] = Field(..., min_length=1, max_length=50)
+    symbols: list[str] = Field(..., min_length=1, max_length=50)
     thresholds: Thresholds = Field(default_factory=Thresholds)
     provider: ProviderName = "yahoo"
 
@@ -278,18 +278,18 @@ class ScanRequest(BaseModel):
 class ScanRow(BaseModel):
     ticker: str
     signal: Signal
-    conviction: Optional[Conviction]
+    conviction: Conviction | None
     slope: float
     iv_rv: float
     iv_percentile: float
     expected_move_pct: float
     adv_millions: float
-    next_earnings: Optional[str]
+    next_earnings: str | None
 
 
 class ScanResponse(BaseModel):
-    rows: List[ScanRow]
-    errors: List[str]
+    rows: list[ScanRow]
+    errors: list[str]
 
 
 # ======================================================================
@@ -298,48 +298,48 @@ class ScanResponse(BaseModel):
 class WatchlistItem(BaseModel):
     id: int
     symbol: str
-    note: Optional[str] = None
+    note: str | None = None
 
 
 class WatchlistCreate(BaseModel):
     symbol: str = Field(..., min_length=1, max_length=12)
-    note: Optional[str] = Field(None, max_length=280)
+    note: str | None = Field(None, max_length=280)
 
 
 class SavedPlan(BaseModel):
     id: int
     ticker: str
     signal: Signal
-    conviction: Optional[Conviction]
+    conviction: Conviction | None
     strike: float
     debit_per_spread: float
     contracts: int
     portfolio_value: float
-    snapshot: Dict[str, Any]
+    snapshot: dict[str, Any]
     created_at: str
 
 
 class SavedPlanCreate(BaseModel):
     ticker: str
     signal: Signal
-    conviction: Optional[Conviction] = None
+    conviction: Conviction | None = None
     strike: float
     debit_per_spread: float
     contracts: int
     portfolio_value: float
-    snapshot: Dict[str, Any] = Field(default_factory=dict)
+    snapshot: dict[str, Any] = Field(default_factory=dict)
 
 
 class IVSnapshotPoint(BaseModel):
     date: str
     iv_30: float
-    iv_near: Optional[float] = None
-    iv_45: Optional[float] = None
-    rv_30: Optional[float] = None
+    iv_near: float | None = None
+    iv_45: float | None = None
+    rv_30: float | None = None
 
 
 class IVHistoryResponse(BaseModel):
     symbol: str
-    points: List[IVSnapshotPoint]
+    points: list[IVSnapshotPoint]
     source: Literal["snapshots", "proxy"]
     note: str

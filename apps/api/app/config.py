@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Annotated, List
+from typing import Annotated
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     # (CORS_ORIGINS=http://a,http://b) with a SettingsError at import time — the
     # app would not start at all. NoDecode hands the raw string to the validator
     # below instead.
-    cors_origins: Annotated[List[str], NoDecode] = Field(
+    cors_origins: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: [
             "http://localhost:3000",
             "http://127.0.0.1:3000",

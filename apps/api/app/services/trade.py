@@ -7,8 +7,6 @@ mobile apps plot identical numbers from the same Black-Scholes implementation.
 """
 from __future__ import annotations
 
-from typing import List, Optional
-
 import numpy as np
 
 from volatility_engine import (
@@ -40,7 +38,7 @@ def payoff_curve(
     iv_45: float,
     debit_per_spread: float,
     n_points: int = 121,
-) -> List[PayoffPoint]:
+) -> list[PayoffPoint]:
     """
     P&L per spread at front-leg expiry, across a ±18% band around spot.
 
@@ -59,7 +57,7 @@ def payoff_curve(
     pnl = (values - debit_per_spread) * CONTRACT_MULTIPLIER
     return [
         PayoffPoint(underlying=float(s), pnl=float(p))
-        for s, p in zip(underlyings, pnl)
+        for s, p in zip(underlyings, pnl, strict=True)
     ]
 
 
@@ -78,7 +76,7 @@ def build_trade_plan(
     inputs: MarketInputs,
     thresholds: Thresholds,
     portfolio_value: float,
-    debit_override: Optional[float] = None,
+    debit_override: float | None = None,
     payoff_points: int = 121,
 ) -> TradePlanResponse:
     """

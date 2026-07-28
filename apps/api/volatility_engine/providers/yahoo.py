@@ -25,8 +25,8 @@ Quick standalone test (requires internet access to Yahoo):
 from __future__ import annotations
 
 import math
-from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from datetime import UTC, datetime
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -43,7 +43,7 @@ def realized_vol_series(closes: pd.Series, window: int = 30) -> pd.Series:
     return rets.rolling(window).std() * math.sqrt(TRADING_DAYS)
 
 
-def _mid_or_last(row: pd.Series) -> Optional[float]:
+def _mid_or_last(row: pd.Series) -> float | None:
     bid = row.get("bid") or 0.0
     ask = row.get("ask") or 0.0
     if bid > 0 and ask > 0:
@@ -54,7 +54,7 @@ def _mid_or_last(row: pd.Series) -> Optional[float]:
 
 def atm_from_chain(
     calls: pd.DataFrame, puts: pd.DataFrame, spot: float
-) -> Tuple[Optional[float], Optional[float], Optional[float], Optional[float]]:
+) -> tuple[float | None, float | None, float | None, float | None]:
     """
     (atm_iv, atm_strike, call_price, put_price) at the strike nearest spot.
     IV is the mean of the call/put impliedVolatility when both quote, else
@@ -65,7 +65,7 @@ def atm_from_chain(
     strikes = pd.concat([calls["strike"], puts["strike"]]).drop_duplicates()
     atm_strike = float(strikes.iloc[(strikes - spot).abs().argsort().iloc[0]])
 
-    def _row(df: pd.DataFrame) -> Optional[pd.Series]:
+    def _row(df: pd.DataFrame) -> pd.Series | None:
         hit = df[df["strike"] == atm_strike]
         return hit.iloc[0] if len(hit) else None
 
@@ -78,7 +78,7 @@ def atm_from_chain(
     return atm_iv, atm_strike, call_px, put_px
 
 
-def interp_iv(days_iv: List[Tuple[int, float]], target_days: int) -> Optional[float]:
+def interp_iv(days_iv: list[tuple[int, float]], target_days: int) -> float | None:
     """Linear interpolation of ATM IV across expiries to `target_days`."""
     pts = sorted((d, iv) for d, iv in days_iv if iv and iv > 0)
     if not pts:
@@ -87,7 +87,9 @@ def interp_iv(days_iv: List[Tuple[int, float]], target_days: int) -> Optional[fl
         return pts[0][1]
     if target_days >= pts[-1][0]:
         return pts[-1][1]
-    for (d0, v0), (d1, v1) in zip(pts, pts[1:]):
+    # strict=False is deliberate: this is pairwise iteration, so the second
+    # sequence is intentionally one shorter than the first.
+    for (d0, v0), (d1, v1) in zip(pts, pts[1:], strict=False):
         if d0 <= target_days <= d1:
             w = (target_days - d0) / (d1 - d0) if d1 > d0 else 0.0
             return v0 + w * (v1 - v0)
@@ -95,8 +97,8 @@ def interp_iv(days_iv: List[Tuple[int, float]], target_days: int) -> Optional[fl
 
 
 def earnings_moves(
-    closes: pd.Series, earnings_ts: List[pd.Timestamp], n: int = 8
-) -> List[float]:
+    closes: pd.Series, earnings_ts: list[pd.Timestamp], n: int = 8
+) -> list[float]:
     """
     Signed close-to-close reaction for each earnings print: the close before
     the reaction session -> the reaction session's close. Daily bars are
@@ -107,7 +109,7 @@ def earnings_moves(
     if closes.index.tz is not None:
         closes = closes.tz_localize(None)
     idx = closes.index
-    moves: List[float] = []
+    moves: list[float] = []
     for ts in sorted(earnings_ts, reverse=True):
         ts = pd.Timestamp(ts)
         if ts.tz is not None:
@@ -127,7 +129,7 @@ def earnings_moves(
 # ----------------------------------------------------------------------
 # Network fetch
 # ----------------------------------------------------------------------
-def fetch_yf_metrics(symbol: str, n_earnings_moves: int = 8) -> Dict[str, Any]:
+def fetch_yf_metrics(symbol: str, n_earnings_moves: int = 8) -> dict[str, Any]:
     """One-shot fetch: returns the same engine-ready dict shape as the IBKR
     provider (so the app can seed its inputs from either source)."""
     import yfinance as yf  # lazy: keep module importable without yfinance
@@ -151,7 +153,7 @@ def fetch_yf_metrics(symbol: str, n_earnings_moves: int = 8) -> Dict[str, Any]:
     expiries = list(t.options or [])
     if not expiries:
         raise RuntimeError(f"No listed options found for {symbol}.")
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(UTC).date()
     exp_days = [(e, (datetime.strptime(e, "%Y-%m-%d").date() - today).days)
                 for e in expiries]
     exp_days = [(e, d) for e, d in exp_days if d >= 0]
@@ -168,7 +170,7 @@ def fetch_yf_metrics(symbol: str, n_earnings_moves: int = 8) -> Dict[str, Any]:
     iv_45, _, _, _ = atm_from_chain(chain_45.calls, chain_45.puts, spot)
 
     # iv_30: interpolate ATM IV across up to 4 expiries bracketing 30d
-    days_iv: List[Tuple[int, float]] = [(near_days, iv_near or 0.0), (days_45, iv_45 or 0.0)]
+    days_iv: list[tuple[int, float]] = [(near_days, iv_near or 0.0), (days_45, iv_45 or 0.0)]
     for e, d in exp_days[1:5]:
         if e in (near_exp, exp_45):
             continue
@@ -179,8 +181,8 @@ def fetch_yf_metrics(symbol: str, n_earnings_moves: int = 8) -> Dict[str, Any]:
     iv_30 = interp_iv(days_iv, 30) or iv_45 or iv_near or 0.0
 
     # --- Real earnings dates -> reactions, drift, next print ---
-    hist_moves: List[float] = []
-    next_earnings: Optional[str] = None
+    hist_moves: list[float] = []
+    next_earnings: str | None = None
     try:
         ed = t.get_earnings_dates(limit=16)
         if ed is not None and len(ed):

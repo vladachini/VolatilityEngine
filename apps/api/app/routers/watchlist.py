@@ -6,8 +6,6 @@ These are the endpoints that need a database and an identity. Everything under
 """
 from __future__ import annotations
 
-from typing import List
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
@@ -24,11 +22,11 @@ router = APIRouter(tags=["user"])
 # ======================================================================
 # Watchlist — replaces the scanner's hardcoded ticker box
 # ======================================================================
-@router.get("/watchlist", response_model=List[WatchlistItem])
+@router.get("/watchlist", response_model=list[WatchlistItem])
 async def list_watchlist(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
-) -> List[WatchlistItem]:
+) -> list[WatchlistItem]:
     rows = (
         await session.execute(
             select(WatchlistEntry)
@@ -77,11 +75,11 @@ async def remove_watchlist(
 # ======================================================================
 # Saved plans — the trade journal
 # ======================================================================
-@router.get("/plans", response_model=List[SavedPlan])
+@router.get("/plans", response_model=list[SavedPlan])
 async def list_plans(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
-) -> List[SavedPlan]:
+) -> list[SavedPlan]:
     rows = (
         await session.execute(
             select(SavedPlanModel)

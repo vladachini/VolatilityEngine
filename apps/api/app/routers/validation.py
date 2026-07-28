@@ -4,7 +4,6 @@ from __future__ import annotations
 import asyncio
 import csv
 import io
-from typing import List, Optional
 
 import numpy as np
 import pandas as pd
@@ -29,7 +28,7 @@ MAX_CSV_BYTES = 5 * 1024 * 1024
 HIST_BINS = 40
 
 
-def _histogram(values: np.ndarray, bins: int = HIST_BINS) -> List[HistogramBin]:
+def _histogram(values: np.ndarray, bins: int = HIST_BINS) -> list[HistogramBin]:
     """Bin P&L percentages for the client to render without shipping every trade."""
     if values.size == 0:
         return []
@@ -37,7 +36,7 @@ def _histogram(values: np.ndarray, bins: int = HIST_BINS) -> List[HistogramBin]:
     centers = (edges[:-1] + edges[1:]) / 2.0
     return [
         HistogramBin(x=float(c), count=int(n))
-        for c, n in zip(centers, counts)
+        for c, n in zip(centers, counts, strict=True)
         if n > 0
     ]
 
@@ -70,7 +69,7 @@ def _to_response(result: dict, source: str) -> BacktestResponse:
     )
 
 
-def _downsample(series, max_points: int) -> List[float]:
+def _downsample(series, max_points: int) -> list[float]:
     arr = np.asarray(series, dtype=float)
     if arr.size <= max_points:
         return [float(x) for x in arr]

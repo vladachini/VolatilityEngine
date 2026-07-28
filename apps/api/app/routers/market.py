@@ -1,8 +1,6 @@
 """Market-data endpoints: provider quotes, watchlist scanning, IV history."""
 from __future__ import annotations
 
-from typing import Optional
-
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,7 +20,7 @@ from ..services.market import fetch_quote, scan_symbols
 router = APIRouter(prefix="/market", tags=["market"])
 
 
-async def _optional_session() -> Optional[AsyncSession]:
+async def _optional_session() -> AsyncSession | None:
     """Yield a session when a database is configured, else None.
 
     Market endpoints work without persistence — the DB only adds shared caching
@@ -40,7 +38,7 @@ async def quote(
     symbol: str,
     provider: ProviderName = Query("yahoo"),
     force: bool = Query(False, description="Bypass the cache and refetch."),
-    session: Optional[AsyncSession] = Depends(_optional_session),
+    session: AsyncSession | None = Depends(_optional_session),
 ) -> QuoteResponse:
     """Engine-ready inputs for one symbol, from Yahoo, IBKR, or the demo fixture."""
     try:
@@ -54,7 +52,7 @@ async def quote(
 @router.post("/scan", response_model=ScanResponse)
 async def scan(
     payload: ScanRequest,
-    session: Optional[AsyncSession] = Depends(_optional_session),
+    session: AsyncSession | None = Depends(_optional_session),
 ) -> ScanResponse:
     """Scan a watchlist and rank by signal -> conviction -> IV percentile."""
     rows, errors = await scan_symbols(
@@ -66,7 +64,7 @@ async def scan(
 @router.get("/iv-history/{symbol}", response_model=IVHistoryResponse)
 async def iv_history(
     symbol: str,
-    session: Optional[AsyncSession] = Depends(_optional_session),
+    session: AsyncSession | None = Depends(_optional_session),
 ) -> IVHistoryResponse:
     """
     Accumulated nightly IV snapshots for a symbol.
