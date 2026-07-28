@@ -2,26 +2,22 @@
 Sanity tests for VolatilityEngine + backtest (PRD v3.1 math).
 
 Run with:
-    python tests/test_engine.py          # no extra dependencies
-    python -m pytest tests/ -q           # if pytest is installed
+    python -m tests.test_engine          # no extra dependencies
+    pytest -q                            # from apps/api
 """
-import os
-import sys
-
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from engine import (  # noqa: E402
+from volatility_engine import (
     HISTORICAL_AVG_LOSS,
     HISTORICAL_AVG_WIN,
     HISTORICAL_WIN_RATE,
+    BacktestConfig,
     VolatilityEngine,
     bs_call,
+    run_backtest,
 )
-from backtest import BacktestConfig, run_backtest  # noqa: E402
-from demo import DEFAULT_HIST_MOVES, DEMO, demo_iv_history  # noqa: E402
+from volatility_engine.demo import DEFAULT_HIST_MOVES, DEMO, demo_iv_history
 
 
 def _recommend_kwargs(**overrides):

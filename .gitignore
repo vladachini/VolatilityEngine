@@ -1,7 +1,45 @@
+# ---- Python ----
 __pycache__/
 *.pyc
 .venv/
 venv/
-.streamlit/secrets.toml
-.DS_Store
 .pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# ---- Node / pnpm ----
+node_modules/
+.pnpm-store/
+*.tsbuildinfo
+
+# ---- Next.js ----
+.next/
+out/
+next-env.d.ts
+
+# ---- Expo / React Native ----
+.expo/
+.expo-shared/
+ios/
+android/
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+*.orig.*
+
+# ---- Build output ----
+packages/*/dist/
+
+# ---- Env & secrets ----
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# ---- Editors / OS ----
+.DS_Store
+.idea/
+.vscode/

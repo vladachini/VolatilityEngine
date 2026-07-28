@@ -1,0 +1,23 @@
+{
+  "name": "volatility-engine",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Earnings IV-crush Long Calendar Spread engine — Next.js web app, Expo mobile app, FastAPI backend",
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev:web": "pnpm --filter @volatility/web dev",
+    "dev:mobile": "pnpm --filter @volatility/mobile start",
+    "dev:api": "cd apps/api && .venv/bin/uvicorn app.main:app --reload --port 8000",
+    "build": "pnpm --filter @volatility/core build && pnpm --filter @volatility/web build",
+    "build:core": "pnpm --filter @volatility/core build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test:api": "cd apps/api && .venv/bin/python -m pytest tests/ -q"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  }
+}

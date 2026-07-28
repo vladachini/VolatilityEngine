@@ -2,19 +2,15 @@
 Offline tests for the Yahoo provider's pure helpers (no network, no yfinance).
 
 Run with:
-    python tests/test_yf_helpers.py
-    python -m pytest tests/ -q           # if pytest is installed
+    python -m tests.test_yf_helpers
+    pytest -q                            # from apps/api
 """
 import math
-import os
-import sys
 
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from data_provider_yf import (  # noqa: E402
+from volatility_engine.providers.yahoo import (
     atm_from_chain,
     earnings_moves,
     interp_iv,
