@@ -1,9 +1,9 @@
 """
-Shared demo fixture — the app's "Load demo ticker" setup.
+Shared demo fixture — the "Load demo ticker" setup.
 
-Lives outside app.py so the test suite can assert against the exact same inputs
-the demo button seeds (app.py executes Streamlit at import and can't be imported
-from tests).
+A single source of truth for the demo inputs: the API serves it from
+/api/v1/strategy/demo, and the tests assert against the same values, so a change
+here cannot make the app and the tests disagree.
 """
 import numpy as np
 
