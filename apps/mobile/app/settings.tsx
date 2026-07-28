@@ -10,6 +10,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import {
   Body,
   Button,
+  Intro,
   Kicker,
   Note,
   NumberField,
@@ -86,6 +87,10 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
+      <Intro>
+        Everything the engine evaluates. Fetch a symbol, or override the chain by hand.
+      </Intro>
+
       <Section title="Data source">
         <Panel>
           <SegmentedControl
@@ -100,7 +105,14 @@ export default function SettingsScreen() {
           />
 
           <View style={{ marginTop: spacing.lg }}>
-            <TextField label="Ticker symbol" value={symbol} onChange={setSymbol} />
+            <TextField
+              label="Ticker symbol"
+              value={symbol}
+              onChange={setSymbol}
+              onSubmit={fetchQuote}
+              returnKeyType="search"
+              placeholder="AAPL"
+            />
             <View style={s.buttonRow}>
               <Button
                 label={busy ? 'Fetching…' : 'Fetch'}
@@ -151,7 +163,7 @@ export default function SettingsScreen() {
                 />
               ) : null}
               {quoteMeta.next_earnings ? (
-                <Row label="Next earnings" value={quoteMeta.next_earnings} />
+                <Row label="Next earnings" value={quoteMeta.next_earnings} last />
               ) : null}
             </View>
           </Panel>

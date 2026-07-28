@@ -4,7 +4,7 @@ import {
   type SizingResponse,
   type TradePlanResponse,
 } from '@volatility/core';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { useEngineStore } from '@/lib/store';
 
@@ -22,7 +22,36 @@ export function useEngine() {
   const [sizing, setSizing] = useState<SizingResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const requestId = useRef(0);
+  // Bumping this re-runs the effect without changing any input, which is what a
+  // manual refresh needs: same request, fresh answer.
+  const [nonce, setNonce] = useState(0);
+
+  /**
+   * Pull-to-refresh and error retry.
+   *
+   * Refetches the quote first when a real provider is selected, so a refresh
+   * actually pulls new market data rather than just re-evaluating stale inputs —
+   * which is what a user pulling down on a market screen expects.
+   */
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    const state = useEngineStore.getState();
+    try {
+      if (state.provider !== 'demo' && state.inputs.ticker && state.inputs.ticker !== 'DEMO') {
+        const quote = await api.quote(state.inputs.ticker, state.provider, true);
+        state.setInputs(quote.inputs, quote.meta);
+      }
+    } catch {
+      // Quote refresh is best-effort; the re-evaluation below still runs and will
+      // surface a connection error if the API is genuinely unreachable.
+    } finally {
+      setNonce((n) => n + 1);
+      setRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
     // Wait for AsyncStorage rehydration, or the first request goes out with
@@ -49,12 +78,13 @@ export function useEngine() {
         setPlan(plan);
         setSizing(sizing);
         setError(null);
+        setUpdatedAt(Date.now());
       } catch (e) {
         if (id !== requestId.current) return;
         setError(
           e instanceof ApiError
             ? e.message
-            : 'Could not reach the API. Check that it is running and reachable from this device.',
+            : 'Could not reach the engine. Check that it is running and reachable from this device.',
         );
       } finally {
         if (id === requestId.current) setLoading(false);
@@ -62,9 +92,9 @@ export function useEngine() {
     }, DEBOUNCE_MS);
 
     return () => clearTimeout(timer);
-  }, [inputs, thresholds, portfolioValue, debitOverride, hydrated]);
+  }, [inputs, thresholds, portfolioValue, debitOverride, hydrated, nonce]);
 
-  return { evaluation, plan, sizing, loading, error };
+  return { evaluation, plan, sizing, loading, error, refresh, refreshing, updatedAt };
 }
 
 /**

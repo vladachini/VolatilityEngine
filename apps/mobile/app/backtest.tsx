@@ -10,13 +10,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { EquityChart, PnlHistogram } from '@/components/charts';
 import {
+  ErrorState,
+  Intro,
   Kicker,
   Loading,
   Note,
   Panel,
   Row,
   Screen,
-  Section,
   Stepper,
 } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -52,13 +53,22 @@ export default function BacktestScreen() {
     return () => clearTimeout(timer);
   }, [run]);
 
+  if (error && !result) {
+    return (
+      <Screen>
+        <ErrorState title="Backtest failed" message={error} onRetry={run} retrying={loading} />
+      </Screen>
+    );
+  }
+
   return (
-    <Screen>
-      <Section
-        title="Backtest"
-        sub="Prices an ATM calendar through each event with Black-Scholes to derive the edge"
-      >
-        <Panel>
+    <Screen onRefresh={result ? run : undefined} refreshing={loading && !!result}>
+      <Intro>
+        Prices an ATM calendar through each event with Black-Scholes to derive the edge, rather
+        than asserting it.
+      </Intro>
+
+      <Panel>
           <Stepper
             label="Earnings events"
             value={nEvents}
@@ -76,10 +86,8 @@ export default function BacktestScreen() {
             max={100}
             step={5}
           />
-        </Panel>
-      </Section>
+      </Panel>
 
-      {error ? <Note tone="bad">{error}</Note> : null}
       {loading && !result ? <Loading label="Running backtest…" /> : null}
 
       {result ? (

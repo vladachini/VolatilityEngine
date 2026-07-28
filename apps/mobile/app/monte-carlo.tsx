@@ -13,12 +13,13 @@ import { StyleSheet, Text } from 'react-native';
 import { FanChart } from '@/components/charts';
 import {
   CardsGrid,
+  ErrorState,
+  Intro,
   Loading,
   MetricCard,
   Note,
   Panel,
   Screen,
-  Section,
   SegmentedControl,
   Stepper,
   Switch,
@@ -100,13 +101,21 @@ export default function MonteCarloScreen() {
     return () => clearTimeout(timer);
   }, [run]);
 
+  if (error && !mc) {
+    return (
+      <Screen>
+        <ErrorState title="Simulation failed" message={error} onRetry={run} retrying={loading} />
+      </Screen>
+    );
+  }
+
   return (
-    <Screen>
-      <Section
-        title="Monte Carlo"
-        sub="PRD §7 — Risk of Ruin is the probability of a ≥50% peak-to-trough drawdown"
-      >
-        <Panel>
+    <Screen onRefresh={mc ? run : undefined} refreshing={loading && !!mc}>
+      <Intro>
+        PRD §7 — Risk of Ruin is the probability of a ≥50% peak-to-trough drawdown.
+      </Intro>
+
+      <Panel>
           <Stepper
             label="Trades per path"
             value={nTrades}
@@ -142,10 +151,8 @@ export default function MonteCarloScreen() {
             {statsSource} · p {percentPoints(stats.win_rate * 100)} · +
             {percentPoints(stats.avg_win * 100)} / −{percentPoints(stats.avg_loss * 100)}
           </Text>
-        </Panel>
-      </Section>
+      </Panel>
 
-      {error ? <Note tone="bad">{error}</Note> : null}
       {loading && !mc ? <Loading label="Simulating…" /> : null}
 
       {mc ? (

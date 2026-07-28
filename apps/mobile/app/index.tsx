@@ -11,8 +11,11 @@ import {
   percentPoints,
   ratio,
   signed,
+  timeAgo,
 } from '@volatility/core';
 import { colors, fontSize, radius, signalColors, spacing } from '@volatility/theme';
+import { useNavigation } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
   IVHistoryChart,
@@ -23,6 +26,7 @@ import {
   Body,
   Button,
   CardsGrid,
+  ErrorState,
   Kicker,
   Loading,
   MetricCard,
@@ -39,13 +43,32 @@ import { useEngineStore } from '@/lib/store';
 export default function DashboardScreen() {
   const { inputs, thresholds, quoteMeta, portfolioValue, debitOverride, setDebitOverride } =
     useEngineStore();
+  const navigation = useNavigation();
   useBootstrap();
-  const { evaluation, plan, sizing, loading, error } = useEngine();
+  const { evaluation, plan, sizing, loading, error, refresh, refreshing, updatedAt } = useEngine();
+
+  // Re-render once a minute so the "updated Nm ago" label stays honest instead of
+  // freezing at whatever it said when the data last changed.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setTick((t) => t + 1), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Show the symbol in the header — on a phone that is the only always-visible
+  // place to confirm what you are looking at. `headerTitle`, not `title`: the
+  // latter also renames the tab-bar item, so the "Signal" tab would take on the
+  // ticker's name.
+  useEffect(() => {
+    navigation.setOptions({
+      headerTitle: inputs.ticker ? `${inputs.ticker} · Signal` : 'Signal',
+    });
+  }, [inputs.ticker, navigation]);
 
   if (error) {
     return (
       <Screen>
-        <Note tone="bad">{error}</Note>
+        <ErrorState message={error} onRetry={refresh} retrying={refreshing} />
       </Screen>
     );
   }
@@ -60,9 +83,11 @@ export default function DashboardScreen() {
 
   const m = evaluation.metrics;
   const color = signalColors[evaluation.signal];
+  const freshness = timeAgo(updatedAt);
+  const isDelayed = quoteMeta?.source?.includes('delayed') ?? false;
 
   return (
-    <Screen>
+    <Screen onRefresh={refresh} refreshing={refreshing}>
       {/* Signal banner — PRD §8 */}
       <View
         style={[s.hero, { borderColor: `${color}55`, backgroundColor: `${color}0f` }]}
@@ -91,7 +116,24 @@ export default function DashboardScreen() {
             />
           ))}
         </View>
-        {loading ? <Text style={s.updating}>updating…</Text> : null}
+
+        {/* Data provenance and age. On a screen driven by ~15-minute-delayed,
+            server-cached quotes, "when was this true?" is not a detail. */}
+        <View style={s.freshRow}>
+          <Text style={s.freshText}>
+            {loading || refreshing
+              ? 'Updating…'
+              : [quoteMeta?.source, freshness && `updated ${freshness}`]
+                  .filter(Boolean)
+                  .join(' · ')}
+          </Text>
+          {isDelayed && !loading ? (
+            <View style={s.delayBadge}>
+              <Text style={s.delayText}>DELAYED</Text>
+            </View>
+          ) : null}
+        </View>
+        <Text style={s.pullHint}>Pull down to refresh</Text>
       </View>
 
       {/* Metrics — PRD §2 + §6 */}
@@ -215,6 +257,7 @@ export default function DashboardScreen() {
                 label="Leg 2 (Long) · ~30d later"
                 value={`BUY ${currency(plan.spread.legs[1]!.strike, 2)}`}
                 tone="good"
+                last
               />
               <Text style={s.rationale}>{plan.spread.rationale}</Text>
             </Panel>
@@ -286,6 +329,7 @@ export default function DashboardScreen() {
                   label="Max loss (debit paid)"
                   value={`${currency(plan.exits.max_loss * CONTRACT_MULTIPLIER)}`}
                   tone="bad"
+                  last
                 />
               </View>
               <Text style={s.proxy}>
@@ -313,7 +357,24 @@ const s = StyleSheet.create({
   badgeText: { fontSize: fontSize.xs, fontWeight: '700' },
   reason: { color: colors.textDim, fontSize: fontSize.base, lineHeight: 20, marginTop: spacing.sm },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: spacing.md },
-  updating: { color: colors.muted, fontSize: fontSize.xs, marginTop: spacing.sm },
+  freshRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  freshText: { color: colors.muted, fontSize: fontSize.xs, flexShrink: 1 },
+  delayBadge: {
+    borderWidth: 1,
+    borderColor: `${colors.amber}66`,
+    backgroundColor: `${colors.amber}14`,
+    borderRadius: radius.sm,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+  },
+  delayText: { color: colors.amber, fontSize: 9, fontWeight: '700', letterSpacing: 0.5 },
+  pullHint: { color: colors.muted, fontSize: 10, marginTop: 4, opacity: 0.7 },
   proxy: { color: colors.muted, fontSize: fontSize.xs, lineHeight: 15, marginTop: spacing.sm },
   rationale: {
     color: colors.muted,

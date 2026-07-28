@@ -63,6 +63,25 @@ export function relativeDate(iso: string | null | undefined): string | null {
   return `${Math.abs(days)} days ago`;
 }
 
+/**
+ * "just now" / "3m ago" / "2h ago" for a timestamp in millis.
+ *
+ * Matters more than it looks on a market screen: quotes are ~15 minutes delayed
+ * and the server caches them for 10 more, so a user needs to know whether they
+ * are looking at a fresh read or something from half an hour ago.
+ */
+export function timeAgo(timestamp: number | null | undefined, now = Date.now()): string | null {
+  if (timestamp == null || !Number.isFinite(timestamp)) return null;
+  const seconds = Math.max(0, Math.round((now - timestamp) / 1000));
+  if (seconds < 10) return 'just now';
+  if (seconds < 60) return `${seconds}s ago`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.round(hours / 24)}d ago`;
+}
+
 export function formatDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;

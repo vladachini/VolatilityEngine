@@ -8,15 +8,17 @@ import {
 import { colors, fontSize, radius, signalColors, spacing } from '@volatility/theme';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import {
   Button,
+  EmptyState,
+  ErrorState,
+  Intro,
   Kicker,
   Loading,
   Mono,
-  Note,
   Panel,
   Screen,
-  Section,
   TextField,
 } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -24,6 +26,7 @@ import { useEngineStore } from '@/lib/store';
 
 export default function ScannerScreen() {
   const { thresholds, provider, setInputs } = useEngineStore();
+  const router = useRouter();
   const [raw, setRaw] = useState(DEFAULT_WATCHLIST.join(', '));
   const [rows, setRows] = useState<ScanRow[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
@@ -52,12 +55,19 @@ export default function ScannerScreen() {
     }
   }
 
+  /**
+   * Loading a scan result jumps to the Signal tab.
+   *
+   * Tapping a row used to update state and leave the user staring at the same
+   * list, with no sign anything happened — they had to know to switch tabs.
+   */
   async function loadIntoEngine(symbol: string) {
     setLoadingSymbol(symbol);
     try {
       const quote = await api.quote(symbol, provider === 'demo' ? 'yahoo' : provider);
       setInputs(quote.inputs, quote.meta);
       setFatal(null);
+      router.push('/');
     } catch (e) {
       setFatal(e instanceof ApiError ? e.message : `Could not load ${symbol}.`);
     } finally {
@@ -65,25 +75,41 @@ export default function ScannerScreen() {
     }
   }
 
-  return (
-    <Screen>
-      <Section
-        title="Scanner"
-        sub="Ranked by signal → conviction → IV percentile, using your thresholds"
-      >
-        <Panel>
-          <TextField label="Watchlist" value={raw} onChange={setRaw} autoCapitalize="characters" />
-          <Button
-            label={scanning ? 'Scanning…' : `Scan ${symbols.length} ticker${symbols.length === 1 ? '' : 's'}`}
-            variant="primary"
-            onPress={runScan}
-            disabled={scanning || symbols.length === 0}
-          />
-        </Panel>
-      </Section>
+  if (fatal && rows.length === 0) {
+    return (
+      <Screen>
+        <ErrorState title="Scan failed" message={fatal} onRetry={runScan} retrying={scanning} />
+      </Screen>
+    );
+  }
 
-      {scanning ? <Loading label="Fetching option chains…" /> : null}
-      {fatal ? <Note tone="bad">{fatal}</Note> : null}
+  return (
+    <Screen
+      onRefresh={rows.length > 0 ? runScan : undefined}
+      refreshing={scanning && rows.length > 0}
+    >
+      <Intro>Ranked by signal → conviction → IV percentile, using your thresholds.</Intro>
+
+      <Panel>
+        <TextField
+          label={`Watchlist · ${symbols.length} ticker${symbols.length === 1 ? '' : 's'}`}
+          value={raw}
+          onChange={setRaw}
+          onSubmit={runScan}
+          returnKeyType="search"
+          multiline
+          placeholder="AAPL, MSFT, NVDA"
+          autoCapitalize="characters"
+        />
+        <Button
+          label={scanning ? 'Scanning…' : `Scan ${symbols.length} ticker${symbols.length === 1 ? '' : 's'}`}
+          variant="primary"
+          onPress={runScan}
+          disabled={scanning || symbols.length === 0}
+        />
+      </Panel>
+
+      {scanning && rows.length === 0 ? <Loading label="Fetching option chains…" /> : null}
 
       {rows.map((row) => {
         const color = signalColors[row.signal];
@@ -136,11 +162,12 @@ export default function ScannerScreen() {
         </Panel>
       ) : null}
 
-      {rows.length === 0 && !scanning && !fatal ? (
-        <Note>
-          Run a scan to rank your watchlist. Tap any result to load it into the Signal tab and
-          structure the trade.
-        </Note>
+      {rows.length === 0 && !scanning ? (
+        <EmptyState
+          glyph="⌕"
+          title="No scan yet"
+          message="Scan your watchlist to rank it. Tap any result to load it into the Signal tab and structure the trade."
+        />
       ) : null}
     </Screen>
   );

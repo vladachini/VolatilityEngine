@@ -1,30 +1,93 @@
 import type { Tone } from '@volatility/core';
 import { colors, fontSize, radius, spacing, toneColors } from '@volatility/theme';
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  InputAccessoryView,
+  Keyboard,
+  KeyboardAvoidingView,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** Tabular figures so columns of numbers line up, same as the web `mono` class. */
 const monoFamily = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
 
-export function Screen({ children }: { children: ReactNode }) {
+/**
+ * Shared id for the numeric keyboard's "Done" bar.
+ *
+ * iOS's decimal-pad has no return key, so a focused number field is a keyboard
+ * trap: nothing on screen dismisses it. Every NumberField points at this
+ * accessory view, which is rendered once per screen.
+ */
+export const NUMERIC_ACCESSORY_ID = 'volatility-numeric-done';
+
+export function Screen({
+  children,
+  onRefresh,
+  refreshing = false,
+}: {
+  children: ReactNode;
+  /** Enables pull-to-refresh. Omit on screens with nothing to refetch. */
+  onRefresh?: () => void;
+  refreshing?: boolean;
+}) {
+  const insets = useSafeAreaInsets();
+
   return (
-    <ScrollView
+    <KeyboardAvoidingView
       style={s.screen}
-      contentContainerStyle={s.screenContent}
-      keyboardShouldPersistTaps="handled"
-      indicatorStyle="white"
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      {children}
-    </ScrollView>
+      <ScrollView
+        style={s.screen}
+        contentContainerStyle={[
+          s.screenContent,
+          // The tab bar floats above the scroll view, and on devices with a home
+          // indicator it is taller than a fixed guess. Without the inset the last
+          // card is unreachable.
+          { paddingBottom: spacing.xxl + insets.bottom + 56 },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        indicatorStyle="white"
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={colors.indigo}
+              colors={[colors.indigo]}
+              progressBackgroundColor={colors.bgElevated}
+            />
+          ) : undefined
+        }
+      >
+        {children}
+      </ScrollView>
+
+      {Platform.OS === 'ios' && (
+        <InputAccessoryView nativeID={NUMERIC_ACCESSORY_ID}>
+          <View style={s.accessoryBar}>
+            <Pressable
+              onPress={() => Keyboard.dismiss()}
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss keyboard"
+              style={s.accessoryButton}
+            >
+              <Text style={s.accessoryLabel}>Done</Text>
+            </Pressable>
+          </View>
+        </InputAccessoryView>
+      )}
+    </KeyboardAvoidingView>
   );
 }
 
@@ -44,6 +107,17 @@ export function Section({
       {children}
     </View>
   );
+}
+
+/**
+ * One-line explanation under the navigation header.
+ *
+ * Screens used to repeat their own name in a Section heading directly beneath the
+ * native header that already said it — roughly 90px of a 667px screen spent
+ * saying "Scanner" twice.
+ */
+export function Intro({ children }: { children: ReactNode }) {
+  return <Text style={s.intro}>{children}</Text>;
 }
 
 export function Panel({ children, style }: { children: ReactNode; style?: object }) {
@@ -238,6 +312,40 @@ export function NumberField({
   hint?: string;
   prefix?: string;
 }) {
+  // A plain string is the single source of truth while this field is mounted, and
+  // it commits on blur rather than on every keystroke. Three reasons:
+  //
+  //  * Parsing per keystroke cannot represent an in-progress value — "0." parses
+  //    to 0, which re-renders the field as "0" and eats the decimal point.
+  //  * An unparseable or half-deleted entry would otherwise commit as 0. On the
+  //    portfolio field that silently zeroes the 6% cap and the whole sizing panel
+  //    mid-edit; reverting to the last good value is the safe failure.
+  //  * Every commit runs a debounced evaluate/trade-plan/sizing round trip, so
+  //    per-keystroke commits meant three API calls per digit typed.
+  const [text, setText] = useState(() => String(value));
+
+  // Re-seed when the value changes from outside — a new quote, the demo fixture —
+  // but never while focused, so it cannot yank text out from under the user.
+  const focused = useRef(false);
+  const external = useRef(value);
+  if (!focused.current && value !== external.current) {
+    external.current = value;
+    if (text !== String(value)) setText(String(value));
+  }
+
+  const commit = () => {
+    focused.current = false;
+    const next = Number.parseFloat(text);
+    // An empty or unparseable entry reverts to the last good value rather than
+    // silently becoming 0 — which, for a portfolio value, would zero the sizing.
+    if (!Number.isFinite(next)) {
+      setText(String(value));
+      return;
+    }
+    external.current = next;
+    if (next !== value) onChange(next);
+  };
+
   return (
     <View style={{ marginBottom: spacing.md }}>
       <Kicker>{label}</Kicker>
@@ -245,14 +353,16 @@ export function NumberField({
         {prefix ? <Text style={s.inputPrefix}>{prefix}</Text> : null}
         <TextInput
           style={s.input}
-          value={String(value)}
+          value={text}
           keyboardType="decimal-pad"
           inputMode="decimal"
-          selectTextOnFocus
-          onChangeText={(text) => {
-            const next = Number.parseFloat(text);
-            onChange(Number.isFinite(next) ? next : 0);
+          inputAccessoryViewID={NUMERIC_ACCESSORY_ID}
+          onFocus={() => {
+            focused.current = true;
           }}
+          onChangeText={setText}
+          onBlur={commit}
+          onSubmitEditing={commit}
           placeholderTextColor={colors.muted}
           accessibilityLabel={label}
         />
@@ -266,23 +376,39 @@ export function TextField({
   label,
   value,
   onChange,
+  onSubmit,
   autoCapitalize = 'characters',
+  multiline,
+  placeholder,
+  returnKeyType = 'done',
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  /** Wired to the keyboard's return key — the expected way to commit on mobile. */
+  onSubmit?: () => void;
   autoCapitalize?: 'none' | 'characters';
+  multiline?: boolean;
+  placeholder?: string;
+  returnKeyType?: 'done' | 'search' | 'go';
 }) {
   return (
     <View style={{ marginBottom: spacing.md }}>
       <Kicker>{label}</Kicker>
-      <View style={s.inputRow}>
+      <View style={[s.inputRow, multiline && s.inputRowMultiline]}>
         <TextInput
-          style={s.input}
+          style={[s.input, multiline && s.inputMultiline]}
           value={value}
           onChangeText={onChange}
+          onSubmitEditing={onSubmit}
+          returnKeyType={onSubmit ? returnKeyType : 'done'}
+          blurOnSubmit={!multiline}
+          multiline={multiline}
           autoCapitalize={autoCapitalize}
           autoCorrect={false}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={placeholder}
           accessibilityLabel={label}
           placeholderTextColor={colors.muted}
         />
@@ -380,13 +506,16 @@ export function Row({
   label,
   value,
   tone,
+  last,
 }: {
   label: string;
   value: string;
   tone?: Tone;
+  /** Suppresses the divider so a group does not end on a dangling line. */
+  last?: boolean;
 }) {
   return (
-    <View style={s.row}>
+    <View style={[s.row, last && s.rowLast]}>
       <Text style={s.rowLabel}>{label}</Text>
       <Mono size={fontSize.sm} tone={tone} bold>
         {value}
@@ -404,6 +533,65 @@ export function Loading({ label }: { label: string }) {
   );
 }
 
+/**
+ * Full-screen failure state with a way out.
+ *
+ * A bare error message is a dead end on a phone: the most common causes are a
+ * dropped signal or a backend restart, both of which fix themselves, and the user
+ * has no way to try again short of force-quitting the app.
+ */
+export function ErrorState({
+  title = 'Cannot reach the engine',
+  message,
+  onRetry,
+  retrying,
+}: {
+  title?: string;
+  message: string;
+  onRetry?: () => void;
+  retrying?: boolean;
+}) {
+  return (
+    <View style={s.errorState}>
+      <Text style={s.errorGlyph}>⚠</Text>
+      <Text style={s.errorTitle}>{title}</Text>
+      <Text style={s.errorMessage}>{message}</Text>
+      {onRetry ? (
+        <Button
+          label={retrying ? 'Retrying…' : 'Try again'}
+          variant="primary"
+          onPress={onRetry}
+          disabled={retrying}
+          style={{ marginTop: spacing.lg, minWidth: 160 }}
+        />
+      ) : null}
+      <Text style={s.errorHint}>
+        Check your connection, or that the engine is running and reachable from this
+        device. You can change the endpoint on the Inputs tab.
+      </Text>
+    </View>
+  );
+}
+
+/** Empty state for lists that have nothing to show yet. */
+export function EmptyState({
+  glyph = '○',
+  title,
+  message,
+}: {
+  glyph?: string;
+  title: string;
+  message: string;
+}) {
+  return (
+    <View style={s.emptyState}>
+      <Text style={s.emptyGlyph}>{glyph}</Text>
+      <Text style={s.emptyTitle}>{title}</Text>
+      <Text style={s.emptyMessage}>{message}</Text>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   screenContent: { padding: spacing.lg, paddingBottom: spacing.xxl * 2 },
@@ -411,6 +599,7 @@ const s = StyleSheet.create({
   section: { marginTop: spacing.xl },
   sectionTitle: { color: colors.text, fontSize: fontSize.md, fontWeight: '700' },
   sectionSub: { color: colors.muted, fontSize: fontSize.sm, marginTop: 2 },
+  intro: { color: colors.muted, fontSize: fontSize.sm, lineHeight: 18 },
 
   panel: {
     backgroundColor: colors.bgElevated,
@@ -494,7 +683,8 @@ const s = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: radius.sm,
     alignItems: 'center',
-    minHeight: 40,
+    // 44pt is Apple's minimum touch target; 40 was measurably under it.
+    minHeight: 44,
     justifyContent: 'center',
   },
   segmentItemActive: { backgroundColor: colors.indigo },
@@ -511,6 +701,7 @@ const s = StyleSheet.create({
     marginTop: 6,
     minHeight: 44,
   },
+  inputRowMultiline: { minHeight: 92, alignItems: 'flex-start' },
   inputPrefix: { color: colors.muted, fontSize: fontSize.base, marginRight: 4 },
   input: {
     flex: 1,
@@ -519,6 +710,7 @@ const s = StyleSheet.create({
     fontSize: fontSize.md,
     paddingVertical: spacing.md,
   },
+  inputMultiline: { minHeight: 88, textAlignVertical: 'top', lineHeight: 22 },
 
   stepperHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   stepperRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: 8 },
@@ -570,7 +762,53 @@ const s = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.panelBorder,
   },
+  rowLast: { borderBottomWidth: 0 },
   rowLabel: { color: colors.muted, fontSize: fontSize.sm, flex: 1, lineHeight: 17 },
 
   loading: { alignItems: 'center', paddingVertical: spacing.xxl },
+
+  accessoryBar: {
+    backgroundColor: colors.bgElevated,
+    borderTopWidth: 1,
+    borderTopColor: colors.panelBorder,
+    alignItems: 'flex-end',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+  },
+  accessoryButton: {
+    minHeight: 40,
+    minWidth: 64,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  accessoryLabel: { color: colors.indigo, fontSize: fontSize.md, fontWeight: '600' },
+
+  errorState: { alignItems: 'center', paddingTop: spacing.xxl, paddingHorizontal: spacing.md },
+  errorGlyph: { color: colors.red, fontSize: 40, marginBottom: spacing.md },
+  errorTitle: { color: colors.text, fontSize: fontSize.md, fontWeight: '700' },
+  errorMessage: {
+    color: colors.textDim,
+    fontSize: fontSize.base,
+    lineHeight: 20,
+    textAlign: 'center',
+    marginTop: spacing.sm,
+  },
+  errorHint: {
+    color: colors.muted,
+    fontSize: fontSize.sm,
+    lineHeight: 18,
+    textAlign: 'center',
+    marginTop: spacing.xl,
+  },
+
+  emptyState: { alignItems: 'center', paddingVertical: spacing.xxl, paddingHorizontal: spacing.lg },
+  emptyGlyph: { color: colors.muted, fontSize: 30, marginBottom: spacing.sm },
+  emptyTitle: { color: colors.textDim, fontSize: fontSize.base, fontWeight: '600' },
+  emptyMessage: {
+    color: colors.muted,
+    fontSize: fontSize.sm,
+    lineHeight: 18,
+    textAlign: 'center',
+    marginTop: spacing.xs,
+  },
 });

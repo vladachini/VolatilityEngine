@@ -10,6 +10,7 @@ import {
   relativeDate,
   signed,
   signedPercent,
+  timeAgo,
 } from '../format';
 
 describe('currency', () => {
@@ -102,6 +103,28 @@ describe('relativeDate', () => {
     expect(relativeDate(null)).toBeNull();
     expect(relativeDate(undefined)).toBeNull();
     expect(relativeDate('not-a-date')).toBeNull();
+  });
+});
+
+describe('timeAgo', () => {
+  const now = 1_700_000_000_000;
+
+  it('describes recency at each scale', () => {
+    expect(timeAgo(now - 3_000, now)).toBe('just now');
+    expect(timeAgo(now - 30_000, now)).toBe('30s ago');
+    expect(timeAgo(now - 5 * 60_000, now)).toBe('5m ago');
+    expect(timeAgo(now - 3 * 3_600_000, now)).toBe('3h ago');
+    expect(timeAgo(now - 2 * 86_400_000, now)).toBe('2d ago');
+  });
+
+  it('returns null for a missing timestamp rather than a bogus duration', () => {
+    expect(timeAgo(null)).toBeNull();
+    expect(timeAgo(undefined)).toBeNull();
+    expect(timeAgo(Number.NaN)).toBeNull();
+  });
+
+  it('never reports a negative age when clocks disagree', () => {
+    expect(timeAgo(now + 60_000, now)).toBe('just now');
   });
 });
 
